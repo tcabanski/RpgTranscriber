@@ -28,6 +28,56 @@ func reviewTestResponse(w io.Writer, content string) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": content}}}})
 }
 
+func TestContextualGameplayReasons(t *testing.T) {
+	for _, tc := range []struct {
+		text string
+		want []string
+	}{
+		{"Actually no, I will raise my shield.", []string{"action_correction"}},
+		{"On second thought I will retreat.", []string{"action_correction"}},
+		{"No, wait — I’ll cast light instead!", []string{"action_correction"}},
+		{"Scratch that, I should draw my weapon.", []string{"action_correction"}},
+		{"I still do not have my.", []string{"unfinished_action"}},
+		{"I will use my...", []string{"unfinished_action"}},
+		{"I cannot spend my…", []string{"unfinished_action"}},
+		{"I’m going to ready my — ", []string{"unfinished_action"}},
+		{"I had to spend my...", []string{"unfinished_action"}},
+		{"I’ll go ahead and equip my.", []string{"unfinished_action"}},
+		{"I’m gonna cast my…", []string{"unfinished_action"}},
+		{`"I had to spend my..."`, []string{"unfinished_action"}},
+		{"“I’m gonna cast my…”", []string{"unfinished_action"}},
+		{"‘I’ll go ahead and equip my.’", []string{"unfinished_action"}},
+		{"I have wounded three, should I have wounded two?", []string{"condition_conflict"}},
+		{"Am I frightened 1 or frightened two?", []string{"condition_conflict"}},
+		{"No wait, I will spend my…", []string{"unfinished_action"}},
+		{"", nil},
+		{"No.", nil},
+		{"Yes!", nil},
+		{"I will use my shield.", nil},
+		{"I still do not have my dice.", nil},
+		{"I had to spend my action.", nil},
+		{"I’ll go ahead and equip my shield.", nil},
+		{"I’m gonna cast my spell…", nil},
+		{`"I had to spend my action..."`, nil},
+		{"“I’m gonna cast my spell…”", nil},
+		{"‘I’ll go ahead and equip my shield.’", nil},
+		{"I’m gonna cast…", nil},
+		{"Actually no, I’ll have coffee instead.", nil},
+		{"No wait, I will call my friend.", nil},
+		{"I could retreat or cast light instead.", nil},
+		{"I rolled three and then rolled two.", nil},
+		{"I have wounded two and frightened three.", nil},
+		{"I have wounded two, yes wounded 2.", nil},
+		{"I wounded three enemies and wounded two guards.", nil},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			if got := contextualGameplayReasons(tc.text); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestContextualReviewProtocol(t *testing.T) {
 	valid := true
 	turns := []contextualTurn{
@@ -46,6 +96,12 @@ func TestContextualReviewProtocol(t *testing.T) {
 		{ID: 13, ClipStartMS: 70000, Primary: "distant"},
 		{ID: 14, ClipStartMS: 100000, Primary: "broken", Skipped: true},
 		{ID: 15, ClipStartMS: 130000, Primary: "yes?", Alternate: "no", ReviewReason: "alternate", Skipped: true},
+		{ID: 16, ClipStartMS: 160000, Primary: "No, wait — I’ll cast light instead!", Alternate: "No, wait — I’ll cast flight instead!"},
+		{ID: 17, ClipStartMS: 161000, Primary: "I cannot spend my…", Alternate: "I cannot spend my."},
+		{ID: 18, ClipStartMS: 162000, Primary: "I have wounded three, should I have wounded 2?"},
+		{ID: 19, ClipStartMS: 163000, Primary: "I could retreat or cast light instead."},
+		{ID: 20, ClipStartMS: 164000, Primary: "I rolled three and then rolled two.", Alternate: "I will use my..."},
+		{ID: 21, ClipStartMS: 165000, Primary: "I will use my...", ReviewReason: "alternate", Alternate: "I will use my shield."},
 	}
 	// Collection supplies chronological turns.
 	turns[10].Skipped = true
@@ -89,11 +145,15 @@ func TestContextualReviewProtocol(t *testing.T) {
 				var id int
 				_ = json.Unmarshal(item["id"], &id)
 				ids = append(ids, id)
+				var primary string
+				if err := json.Unmarshal(item["primary"], &primary); err != nil || id < 1 || id > len(original) || primary != original[id-1].Primary {
+					t.Errorf("scan changed evidence for %d", id)
+				}
 			}
-			if !reflect.DeepEqual(ids, []int{1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 14, 15}) {
+			if !reflect.DeepEqual(ids, []int{1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20, 21}) {
 				t.Errorf("wrong distinct scan ids: %v", ids)
 			}
-			reviewTestResponse(w, `{"hits":[5],"checked":12}`)
+			reviewTestResponse(w, `{"hits":[5],"checked":18}`)
 		case "context":
 			if calls != 2 || req.Effort != nil {
 				t.Error("wrong context effort or order")
@@ -108,6 +168,9 @@ func TestContextualReviewProtocol(t *testing.T) {
 					t.Errorf("invalid or duplicate neighbor: %+v", turn)
 				}
 				byID[turn.ID] = turn
+				if turn.ID < 1 || turn.ID > len(original) || turn.Primary != original[turn.ID-1].Primary || turn.Alternate != original[turn.ID-1].Alternate {
+					t.Errorf("context changed evidence for %d", turn.ID)
+				}
 			}
 			ids := []int{}
 			for _, c := range batch.Targets {
@@ -125,10 +188,16 @@ func TestContextualReviewProtocol(t *testing.T) {
 					t.Errorf("missing target metadata: %+v", turn)
 				}
 			}
-			if !reflect.DeepEqual(ids, []int{5, 6, 8, 9, 11, 14, 15}) {
+			if !reflect.DeepEqual(ids, []int{5, 6, 8, 9, 11, 14, 15, 16, 17, 18, 21}) {
 				t.Errorf("wrong candidate ids: %v", ids)
 			}
-			reviewTestResponse(w, `[[5,"K"],[6,"H"],[8,"K"],[9,"P"],[11,"P"],[14,"H"],[15,"K"]]`)
+			wantReasons := map[int][]string{16: {"action_correction"}, 17: {"unfinished_action"}, 18: {"condition_conflict"}, 21: {"alternate", "unfinished_action"}}
+			for _, target := range batch.Targets {
+				if want, ok := wantReasons[target.ID]; ok && !reflect.DeepEqual(target.Reasons, want) {
+					t.Errorf("target %d reasons %v, want %v", target.ID, target.Reasons, want)
+				}
+			}
+			reviewTestResponse(w, `[[5,"K"],[6,"H"],[8,"K"],[9,"P"],[11,"P"],[14,"H"],[15,"K"],[16,"K"],[17,"R"],[18,"R"],[21,"R"]]`)
 		default:
 			t.Error("unexpected model")
 			w.WriteHeader(400)
@@ -151,13 +220,19 @@ func TestContextualReviewProtocol(t *testing.T) {
 		Model      string                `json:"model"`
 		Candidates []contextualCandidate `json:"candidates"`
 	}](path)
-	if err != nil || report.ScanModel != "scan" || report.Model != "context" || len(report.Candidates) != 8 {
+	if err != nil || report.ScanModel != "scan" || report.Model != "context" || len(report.Candidates) != 12 {
 		t.Fatalf("invalid companion: %+v %v", report, err)
 	}
-	want := []string{"K", "H", "K", "P", "P", "R", "R", "R"}
+	want := []string{"K", "H", "K", "P", "P", "R", "R", "R", "K", "R", "R", "R"}
+	wantIDs := []int{5, 6, 8, 9, 11, 12, 14, 15, 16, 17, 18, 21}
 	for i, c := range report.Candidates {
-		if c.Recommendation != want[i] || len(c.Reasons) == 0 {
-			t.Errorf("bad recommendation: %+v", c)
+		if c.ID != wantIDs[i] || c.Recommendation != want[i] || len(c.Reasons) == 0 || !reflect.DeepEqual(c.contextualTurn, original[wantIDs[i]-1]) {
+			t.Errorf("bad recommendation or changed evidence: %+v", c)
+		}
+	}
+	for i, reasons := range [][]string{{"action_correction"}, {"unfinished_action"}, {"condition_conflict"}, {"alternate", "unfinished_action"}} {
+		if got := report.Candidates[8+i].Reasons; !reflect.DeepEqual(got, reasons) {
+			t.Errorf("companion reasons %v, want %v", got, reasons)
 		}
 	}
 	if report.Candidates[3].ModelDecision != "P" || report.Candidates[3].Alternate != "no" || report.Candidates[5].ModelDecision != "" || report.Candidates[5].Primary != "" {

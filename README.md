@@ -103,6 +103,8 @@ CONTEXT_REVIEW_SCAN_MODEL=local-review-model
 CONTEXT_REVIEW_MODEL=local-review-model
 ```
 
+Narrow English gameplay cues nominate clear self-corrections, unfinished tactical phrases and conflicting ranks of the same condition for dense review, even without a scan hit or prior flag. These cues only nominate candidates; they do not detect all transcription errors. Recommendations preserve final explicit decisions and all transcript evidence; unresolved readings are for human review.
+
 Replace the illustrative model IDs with those served locally. Review failure leaves completed speech outputs intact; review evidence and recommendations live in the private work directory. Retired configuration keys are rejected; use `configs/example.conf` as the starting point.
 
 ## VAD comparison
