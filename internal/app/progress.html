@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transcription progress · RpgTranscriber</title>
+<style>
+:root{color-scheme:dark;--ink:#eef2f7;--muted:#aebed0;--line:#475569;--paper:#1e293b;--accent:#6ee7b7;--warn:#fbbf24;--loss:#fca5a5;--track:#64748b}
+*{box-sizing:border-box}body{margin:0;background:#111827;color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:auto;padding:24px 24px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px}
+h1,h2,p,dl,dd{margin:0}h1{font-size:clamp(1.5rem,4vw,2rem);line-height:1.2;letter-spacing:-.035em}h2{font-size:1.125rem;letter-spacing:-.015em}small,.muted,dt{color:var(--muted);font-size:.875rem}#connection{font-size:.875rem;color:var(--muted)}
+section{margin-top:20px}.overview{background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:8px;padding:20px}.overview:has(.phase[data-state=failed]),.overview:has(.phase[data-state=stopped]),.overview:has(.phase[data-state=draining]),.overview.stale{border-top-color:var(--warn)}
+.headline,.sectionhead,.progresshead,.progressvalue{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.phase{font-weight:700;color:var(--accent)}.phase[data-state=failed],.phase[data-state=stopped],.phase[data-state=draining],.warning{color:var(--warn)}
+.message{margin-top:4px;font-weight:600}.message.warning{color:var(--warn)}.progresshead{margin-top:16px}.progressvalue{margin-top:2px}.big{font-size:clamp(1.5rem,5vw,2.5rem);line-height:1.2;font-weight:700;letter-spacing:-.035em;overflow-wrap:anywhere}.big #total{color:var(--muted);font-weight:500}#percent{font-size:1.125rem;font-weight:700;color:var(--accent)}
+progress{display:block;width:100%;height:10px;margin:8px 0;accent-color:var(--accent);border:0;border-radius:5px;overflow:hidden;background:var(--track)}progress::-webkit-progress-bar{background:var(--track)}progress::-webkit-progress-value{background:var(--accent)}progress::-moz-progress-bar{background:var(--accent)}.stale #percent{color:var(--muted)}
+#coverage,#recovery,#scan{margin-top:4px}#eta,#worker-wait{margin-top:8px;font-weight:600}#stale-label{font-size:.875rem;font-weight:700;color:var(--warn)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-top:12px;margin-top:12px;border-top:1px solid var(--line)}.metrics dd{font-size:1.25rem;font-weight:650;line-height:1.3;overflow-wrap:anywhere}.metrics small{display:block;font-weight:400;margin-top:2px}
+.exceptions{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.exceptions div{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}.exceptions dd{font-size:.875rem;font-weight:650}.exceptions .warning dt,.exceptions .warning dd{color:var(--warn)}.exceptions .loss dt,.exceptions .loss dd{color:var(--loss);font-weight:700}
+.sectionhead{margin-bottom:8px}.rows{background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:hidden}.row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.3fr) repeat(4,minmax(0,1fr));gap:8px 12px;padding:10px 16px;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}.row dt{font-size:.75rem}.row dd{font-size:.95rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}.row div{min-width:0;overflow-wrap:anywhere}#speakers .row{grid-template-columns:repeat(4,minmax(0,1fr))}.empty{padding:12px 16px;color:var(--muted)}footer{margin-top:24px;color:var(--muted);font-size:.875rem}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}[hidden]{display:none!important}
+.columns{display:none}
+.help{text-decoration:underline dotted;text-underline-offset:3px;cursor:help}.help:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}.columns .help{justify-self:start}#scan.help,#eta.help{width:fit-content}
+@media(max-width:1099px){.row dt.help{width:fit-content}}
+.tooltip{position:fixed;z-index:10;max-width:min(20rem,calc(100vw - 16px));width:max-content;padding:8px 12px;background:#111827;color:var(--ink);border:1px solid var(--muted);border-radius:6px;font-size:.875rem;line-height:1.4;overflow-wrap:anywhere;overflow:auto;box-shadow:0 4px 12px #0006}
+@media(min-width:701px) and (max-width:1099px){#speakers .row>div:nth-child(-n+4){grid-column:span 2}}
+@media(min-width:1100px){
+  main{max-width:none;padding:12px 24px 20px}header{padding-bottom:8px}header>div{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}h1{font-size:1.75rem}
+  section{margin-top:12px}.overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start;gap:8px 24px;padding:12px 16px}.headline,.message,.exceptions,#recovery,#filter-note,#gap-note{grid-column:1/-1}.message,#recovery{margin-top:0}
+  .progresshead{margin-top:0}.big{font-size:1.875rem}progress{margin:4px 0}#eta,#worker-wait{margin-top:4px}
+  .summary{display:flex;flex-direction:column;gap:4px}.metrics{order:-1;margin:0;padding:0;border:0;gap:12px}.metrics dd{font-size:1.125rem}.exceptions{margin-top:0;padding-top:6px}
+  .sectionhead{margin-bottom:4px}.columns,.row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.3fr) repeat(4,minmax(0,1fr));align-items:center;gap:10px;padding:8px 12px}
+  #speakers .columns,#speakers .row{grid-template-columns:minmax(0,1.25fr) minmax(0,1.25fr) minmax(0,1.65fr) minmax(0,1.35fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,.65fr) minmax(0,.7fr)}
+  .columns{font-size:.75rem;color:var(--muted);background:#182334;border-bottom:1px solid var(--line);padding-block:6px;line-height:1.3;overflow-wrap:anywhere}.row{min-height:38px}.row dt,.row-detail{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}.row dd{font-size:.875rem}
+  footer{margin-top:12px}
+}
+@media(max-width:700px){main{padding:16px 12px 32px}.overview{padding:14px}.row,#speakers .row{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.exceptions{gap:4px 12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body><main>
+<header><div><small>RpgTranscriber / Local session</small><h1>Transcription progress</h1></div><p id="connection" role="status">Connecting…</p></header>
+<noscript><p class="message warning">Enable JavaScript to see live progress. Check the terminal window for updates.</p></noscript>
+<section class="overview" aria-label="Transcription overview">
+<div class="headline"><h2 id="phase" class="phase" role="status">Preparing</h2><span class="muted" id="vad" hidden tabindex="0" data-help="detectionStatus"></span></div>
+<p id="message" class="message" hidden></p>
+<div class="chunk-progress">
+<div class="progresshead"><p class="muted"><span tabindex="0" data-help="processed">Clips processed</span></p><p id="stale-label" hidden>Last known progress</p></div>
+<div class="progressvalue"><p class="big"><span id="done">—</span><span id="total"></span></p><p id="percent" hidden tabindex="0" data-help="processed"></p></div>
+<progress id="bar" aria-label="Clips processed" hidden></progress>
+<p id="coverage" class="muted">Finding clips…</p>
+<p id="scan" class="muted" hidden tabindex="0" data-help="detection"></p>
+</div>
+<div class="summary">
+<p id="eta" hidden tabindex="0" data-help="estimate"></p>
+<p id="worker-wait" role="status" hidden></p>
+<dl class="metrics">
+<div><dt><span tabindex="0" data-help="elapsed">Elapsed</span></dt><dd id="elapsed">—</dd></div>
+<div><dt><span tabindex="0" data-help="remaining">Clips left</span></dt><dd id="remaining">—</dd></div>
+<div><dt><span id="busy-label" tabindex="0" data-help="busy">Workers busy</span></dt><dd id="busy">—</dd></div>
+<div><dt><span tabindex="0" data-help="waiting">Waiting</span></dt><dd id="queued">—</dd></div>
+</dl>
+</div>
+<p id="recovery" class="muted" hidden></p>
+<dl class="exceptions">
+<div><dt><span tabindex="0" data-help="retries">Retries</span></dt><dd id="retries">—</dd></div>
+<div><dt><span tabindex="0" data-help="errors">Attempt errors</span></dt><dd id="failures">—</dd></div>
+<div><dt><span tabindex="0" data-help="failed">Failed clips</span></dt><dd id="skips">—</dd></div>
+<div><dt><span tabindex="0" data-help="blank">No text returned</span></dt><dd id="empty-chunks">—</dd></div>
+<div><dt><span tabindex="0" data-help="echoes">Glossary echoes filtered</span></dt><dd id="glossary-echoes">—</dd></div>
+</dl>
+<p id="filter-note" class="muted" hidden>No text may mean silence or a missed line. Glossary echoes are supplied terms repeated instead of dialogue. Neither is counted as a failed attempt.</p>
+<p id="gap-note" class="warning" role="status" hidden></p>
+<p id="warnings" class="sr-only" role="status"></p>
+<p id="outcome" class="sr-only" role="status"></p>
+</section>
+<section aria-labelledby="worker-heading"><div class="sectionhead"><h2 id="worker-heading">Transcription workers</h2></div><div class="rows" id="workers"><div class="columns" hidden><span tabindex="0" data-help="worker">Worker</span><span tabindex="0" data-help="status">Status</span><span tabindex="0" data-help="attempts">Attempts</span><span tabindex="0" data-help="completed">Completed</span><span tabindex="0" data-help="retryErrors">Retries / errors</span><span tabindex="0" data-help="failed">Failed clips</span></div><p class="empty">No workers yet.</p></div></section>
+<section aria-labelledby="speaker-heading"><div class="sectionhead"><h2 id="speaker-heading">Speakers</h2><small>One row per audio track</small></div><div class="rows" id="speakers"><div class="columns" hidden><span tabindex="0" data-help="character">Character</span><span tabindex="0" data-help="discord">Discord</span><span tabindex="0" data-help="track">Track</span><span tabindex="0" data-help="detection">Speech detection</span><span tabindex="0" data-help="processed">Clips processed</span><span tabindex="0" data-help="active">Active / waiting</span><span tabindex="0" data-help="lines">Transcript lines</span><span tabindex="0" data-help="failed">Failed clips</span></div><p class="empty">Preparing audio tracks…</p></div></section>
+<footer>Read-only · To stop, press Ctrl+C in the terminal window or use the stop command. A final progress record is saved when the run ends. Audio and transcript are not shown here.</footer>
+</main><script>
+'use strict';
+const $ = id => document.getElementById(id);
+const text = (id,value) => {if($(id).textContent !== String(value)) $(id).textContent = value;};
+function show(id,value) {text(id,value); $(id).hidden=!value;}
+function duration(seconds) {
+  seconds = Math.max(0,Math.floor(seconds));
+  const h = Math.floor(seconds/3600), m = Math.floor(seconds/60)%60, s = seconds%60;
+  return h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`;
+}
+const help = {
+  processed:'A clip is a short section of one audio track sent for transcription. Processed includes successful results and failed clips that were skipped. The percentage uses the final clip total when known.',
+  remaining:'Clips not yet processed, including those being transcribed. The total is known once speech detection finishes.',
+  waiting:'Clips ready to be sent to a worker, including those waiting for another attempt.',
+  busy:'Workers transcribing clips out of the total available worker slots. After the run ends, this is the count at exit.',
+  elapsed:'Time since this run began, including audio preparation and saving results.',
+  retries:'Additional attempts scheduled after an error. A retry may succeed without leaving a gap.',
+  errors:'Attempts that returned an error. Another attempt may still succeed; this is not a count of missing clips.',
+  failed:'Clips skipped after transcription failed, leaving gaps. Review the errors and original audio to recover missing dialogue.',
+  blank:'Successful requests that returned no text. This may be silence or a missed line.',
+  echoes:'Successful responses repeating supplied glossary terms instead of dialogue. That text was removed rather than added to the transcript.',
+  worker:'A numbered worker slot that sends clips for transcription, with the transcription service name.',
+  status:'Worker activity, or its last status when the run ends. A pause means waiting before taking more work; unavailable means no longer accepting clips.',
+  attempts:'Transcription requests started by this worker, including repeated attempts.',
+  completed:'Requests that completed successfully, including those with no text or filtered glossary echoes.',
+  retryErrors:'Additional attempts scheduled after errors / attempts that returned errors. A clip may still succeed on another attempt.',
+  character:'Character name matched to this audio track. No match means a character name was not found.',
+  discord:'Discord account matched to this audio track. No match means an account name was not found.',
+  track:'Number of the speaker’s audio track and its overall processing status.',
+  detection:'Speech detection finds sections likely to contain speech. The percentage is the share of audio checked, not the share transcribed.',
+  detectionStatus:'Tracks currently being checked for speech, out of all tracks, and tracks waiting to be checked.',
+  active:'Clips being transcribed / clips waiting for a worker. After the run ends, these counts show unfinished work at exit.',
+  lines:'Number of timed pieces of transcript text returned for this audio track.',
+  estimate:'Estimated time remaining and finish time in your local time zone. Early estimates include speech detection; later estimates cover clip processing, not saving the final results.'
+};
+for (const [key,value] of Object.entries(help)) {
+  const tip=document.createElement('div'); tip.id=`tip-${key}`; tip.className='tooltip'; tip.setAttribute('role','tooltip'); tip.textContent=value; tip.hidden=true; document.body.append(tip);
+}
+const desktop=matchMedia('(min-width:1100px)');
+function setupHelp(node) {
+  node.classList.add('help'); node.setAttribute('aria-describedby',`tip-${node.dataset.help}`);
+}
+document.querySelectorAll('[data-help]').forEach(setupHelp);
+let trigger=null, tip=null, leaveTimer;
+function dismiss() {clearTimeout(leaveTimer); if(tip) {tip.hidden=true; tip.textContent=help[trigger.dataset.help];} trigger=tip=null;}
+function positionTip() {
+  if (!trigger || !trigger.getClientRects().length || !trigger.isConnected) {dismiss(); return;}
+  const description=help[trigger.dataset.help]+(trigger.dataset.detail?` ${trigger.dataset.detail}.`:'');
+  if(tip.textContent!==description) tip.textContent=description;
+  const r=trigger.getBoundingClientRect(), w=document.documentElement.clientWidth, h=document.documentElement.clientHeight;
+  if(r.bottom<0||r.top>h) {dismiss(); return;}
+  const below=Math.max(0,h-r.bottom-16), above=Math.max(0,r.top-16);
+  tip.style.maxWidth=`min(20rem, ${Math.max(0,w-16)}px)`;
+  tip.style.maxHeight=`${Math.max(0,below,above)}px`;
+  const box=tip.getBoundingClientRect();
+  tip.style.left=`${Math.max(8,Math.min(r.left,w-box.width-8))}px`;
+  tip.style.top=`${Math.max(8,Math.min(h-box.height-8,below>=box.height||below>=above?r.bottom+8:r.top-box.height-8))}px`;
+}
+function reveal(node) {
+  if (!node || node===trigger) return;
+  dismiss(); trigger=node; tip=$(`tip-${node.dataset.help}`); tip.hidden=false; positionTip();
+}
+document.addEventListener('focusin',e=>reveal(e.target.closest('[data-help]')));
+document.addEventListener('focusout',e=>{if(e.target===trigger) dismiss();});
+document.addEventListener('pointerover',e=>{
+  if(tip?.contains(e.target)||trigger?.contains(e.target)) {clearTimeout(leaveTimer); return;}
+  reveal(e.target.closest('[data-help]'));
+});
+document.addEventListener('pointerout',e=>{
+  if(trigger&&(trigger.contains(e.target)||tip.contains(e.target))&&!trigger.contains(e.relatedTarget)&&!tip.contains(e.relatedTarget)&&document.activeElement!==trigger) {
+    clearTimeout(leaveTimer); leaveTimer=setTimeout(dismiss,200);
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape') dismiss();});
+window.addEventListener('scroll',()=>{if(trigger) positionTip();},true);
+window.addEventListener('resize',()=>{if(trigger) positionTip();});
+desktop.addEventListener('change',()=>{document.querySelectorAll('.row dt[data-help]').forEach(node=>node.tabIndex=desktop.matches?-1:0); dismiss();});
+const scanPercent = (scanned,total) => `${Math.floor(100*Math.min(scanned,total)/total)}%`;
+const scanDuration = (scanned,total) => `${duration(scanned)} / ${duration(total)} checked`;
+const scanTime = (scanned,total) => `${scanDuration(scanned,total)} (${scanPercent(scanned,total)})`;
+const shortStatus = value => ({'queued speech detection':'Waiting','detecting speech':'Checking','done':'Done','ready':'Ready','active':'Transcribing','idle':'Ready','busy':'Transcribing','cooldown':'Paused','disabled':'Unavailable','fallback':'Switching worker','degraded':'Limited','interrupted':'Interrupted','stopped':'Stopped','failed':'Failed'})[value] || 'Unknown';
+const name = value => value && value.trim() ? value : 'No match';
+function finishEstimate(seconds,known) {
+  const finish=new Date(Date.now()+seconds*1000).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'});
+  return `${known?'Estimate':'Early estimate'}: ${duration(seconds)} left · finish ${finish} (local time)`;
+}
+function rows(id, items, empty, fields) {
+  const list=$(id), headings=list.querySelector('.columns'), placeholder=list.querySelector('.empty');
+  headings.hidden=!items.length; placeholder.hidden=Boolean(items.length); placeholder.textContent=empty;
+  const existing=new Map(Array.from(list.querySelectorAll('.row'),row=>[row.dataset.id,row]));
+  for (const item of items) {
+    const key=String(item.id);
+    let row=existing.get(key); existing.delete(key);
+    if(!row) {
+      row=document.createElement('dl'); row.className='row'; row.dataset.id=key;
+      for(const heading of headings.children) {
+        const cell=document.createElement('div'), caption=document.createElement('dt'), content=document.createElement('dd');
+        caption.dataset.help=heading.dataset.help; caption.tabIndex=desktop.matches?-1:0; setupHelp(caption);
+        cell.append(caption,content); row.append(cell);
+      }
+      list.append(row);
+    }
+    fields(item).forEach(([value,missing,detail],i)=>{
+      const [caption,content]=row.children[i].children;
+      const label=headings.children[i].textContent;
+      if(caption.textContent!==label) caption.textContent=label;
+      if(detail&&!content.dataset.help) {content.dataset.help=headings.children[i].dataset.help; content.tabIndex=0; setupHelp(content);}
+      if(content.dataset.value!==String(value)||content.dataset.detail!==(detail||'')) {
+        content.textContent=value; content.dataset.value=String(value); content.dataset.detail=detail||'';
+        if(detail) {const extra=document.createElement('span'); extra.className='row-detail'; extra.textContent=` · ${detail}`; content.append(extra);}
+      }
+      content.classList.toggle('warning',Boolean(missing));
+    });
+  }
+  for(const row of existing.values()) row.remove();
+}
+let terminal=false, last=false;
+function render(s) {
+  terminal=Boolean(s.finished_at)||['completed','stopped','failed'].includes(s.phase); last=true;
+  document.querySelector('.overview').classList.remove('stale');
+  $('stale-label').hidden=true; show('recovery','');
+  text('connection',terminal?'Final progress · retained in this tab':'Live · local connection');
+  text('phase',({'preparing':'Preparing','speech detection + transcription':'Finding speech and transcribing','transcribing':'Transcribing','writing outputs':'Saving results','contextual review':'Reviewing transcript','draining':'Stopping','completed':'Completed','stopped':'Stopped','failed':'Failed'})[s.phase]||'Unknown'); $('phase').dataset.state=s.phase;
+  const vadQueued=s.speakers.filter(p=>p.vad_status==='queued speech detection').length;
+  show('vad',!terminal&&!s.totals_known&&s.vad_pending?`Speech detection: ${s.vad_running} of ${s.speakers.length} tracks checking · ${vadQueued} waiting`:'');
+  let message='', outcome='';
+  const stopReason=({'interrupt':'keyboard stop','stop file':'stop command','cancelled':'cancelled'})[s.stop_reason];
+  if(s.phase==='draining') {
+    outcome=`Stop requested${stopReason?` (${stopReason})`:''}. Finishing active work.`;
+    message=`${outcome}${s.drain_seconds?` Up to ${duration(s.drain_seconds)} before stopping.`:''}`;
+  }
+  if(terminal) {
+    const outputs=s.outputs_written?(s.skipped_chunks?'Transcript saved with gaps.':'Transcription results saved.'):'Complete transcription results were not saved.';
+    message=[s.phase==='failed'&&s.exit_code!=null?`Exit code ${s.exit_code}.`:s.phase==='stopped'&&stopReason?`Reason: ${stopReason}.`:'',outputs,s.phase==='completed'?'':'Check the terminal window or final progress record for details.'].filter(Boolean).join(' ');
+    outcome=message;
+  }
+  show('message',message); $('message').classList.toggle('warning',s.phase!=='completed'||s.skipped_chunks>0||!s.outputs_written);
+  text('outcome',outcome);
+  const hasTotal=s.totals_known&&s.known_chunks>0;
+  text('done',s.completed_chunks); text('total',hasTotal?` / ${s.known_chunks}`:'');
+  show('percent',hasTotal?`${Math.floor(100*s.completed_chunks/s.known_chunks)}%`:'');
+  $('bar').hidden=!hasTotal; $('bar').max=Math.max(1,s.known_chunks); $('bar').value=s.completed_chunks;
+  show('coverage',s.totals_known?(s.known_chunks===0?'No clips to process.':''):(terminal?'Final clip total unavailable.':'Finding clips · total not yet known.'));
+  text('elapsed',duration(s.elapsed_seconds));
+  text('remaining',s.totals_known?Math.max(0,s.known_chunks-s.completed_chunks):'Unknown');
+  show('eta',!terminal&&s.phase!=='draining'&&s.eta_seconds!=null?finishEstimate(s.eta_seconds,s.totals_known):'');
+  const idle=s.workers.filter(w=>w.status==='idle').length;
+  show('worker-wait',!terminal&&s.phase!=='draining'&&s.queued_chunks===0&&idle&&s.vad_pending?`${idle} worker${idle===1?'':'s'} waiting for clips from speech detection.`:'');
+  const scanKnown=s.speakers.length&&s.speakers.every(p=>p.duration_seconds>0);
+  show('scan',scanKnown?`Speech detection: ${scanTime(s.speakers.reduce((sum,p)=>sum+p.scanned_seconds,0),s.speakers.reduce((sum,p)=>sum+p.duration_seconds,0))}.`:'');
+  text('busy-label',terminal?'Workers active at exit':'Workers busy'); text('busy',s.workers.length?`${s.busy_workers} / ${s.workers.length}`:'None'); text('queued',s.queued_chunks);
+  text('retries',s.retries); text('failures',s.failures); text('skips',s.skipped_chunks);
+  text('empty-chunks',s.empty_chunks); text('glossary-echoes',s.glossary_echoes);
+  $('filter-note').hidden=!(s.empty_chunks||s.glossary_echoes);
+  show('gap-note',s.skipped_chunks?'Failed clips were skipped, leaving gaps in the transcript. The original audio is untouched. Check the transcription error log or review records to find and recover missing dialogue.':'');
+  $('failures').parentElement.classList.toggle('warning',s.failures>0);
+  $('skips').parentElement.classList.toggle('loss',s.skipped_chunks>0);
+  text('warnings',[s.failures?'Attempt errors recorded.':'',s.skipped_chunks?'Failed clips recorded.':''].filter(Boolean).join(' '));
+  const activeHeading=$('speakers').querySelector('[data-help="active"]');
+  const activeLabel=terminal?'Active at exit / waiting':'Active / waiting';
+  if(activeHeading.textContent!==activeLabel) activeHeading.textContent=activeLabel;
+  rows('workers',s.workers,terminal?'No worker activity recorded.':'No workers yet.',w=>[[`${w.id} · ${w.provider}`],[shortStatus(w.status)+(!terminal&&w.cooldown_seconds?` (${duration(w.cooldown_seconds)})`:'')],[w.attempts],[w.completed],[`${w.retries} / ${w.failures}`],[w.skipped,w.skipped>0]]);
+  rows('speakers',s.speakers,terminal?'No audio tracks recorded.':'Preparing audio tracks…',p=>[[name(p.cast_name),!p.cast_name?.trim()],[name(p.discord),!p.discord?.trim()],[`Speaker ${p.id} · ${shortStatus(p.status)}`],[shortStatus(p.vad_status)+(p.duration_seconds>0?` · ${scanPercent(p.scanned_seconds,p.duration_seconds)}`:''),false,p.duration_seconds>0?scanDuration(p.scanned_seconds,p.duration_seconds):''],[p.vad_status==='done'?`${p.completed_chunks} / ${p.known_chunks}`:p.completed_chunks],[`${p.in_flight} / ${p.queued}`],[p.segments],[p.skipped,p.skipped>0]]);
+  if(trigger) positionTip();
+}
+const stream=new EventSource('/events');
+stream.onmessage=event=>{render(JSON.parse(event.data)); if(terminal) stream.close();};
+stream.onerror=()=>{
+  if(terminal) return;
+  text('connection',last?'Disconnected · showing last known progress':'Disconnected · no progress received');
+  document.querySelector('.overview').classList.add('stale');
+  $('stale-label').hidden=!last;
+  show('eta','');
+  show('worker-wait','');
+  show('recovery','Reconnecting automatically. Check the terminal window or final progress record if the run has ended.');
+  if(trigger) positionTip();
+};
+</script></body></html>

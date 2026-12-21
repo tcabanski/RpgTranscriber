@@ -1,0 +1,4 @@
+github.com/rolandhe/go-vad v0.0.0-20260516173913-73b02b0699ec h1:DEvect5aaRiBnrD/X/iZXuR+8vH78Tz8D9PghtUmVg8=
+github.com/rolandhe/go-vad v0.0.0-20260516173913-73b02b0699ec/go.mod h1:L9Yrfnjq3/70QplJUN0D7aEW/2BxbH0T6Yyu/B1Xc6E=
+github.com/zserge/govad v0.0.0-20260330155402-74750eabf3a4 h1:C+qXvLKxPHy1ATWWF+mAIp/5JtLawNahy/ICPPVrgPg=
+github.com/zserge/govad v0.0.0-20260330155402-74750eabf3a4/go.mod h1:e0lKrmGHlIQjttwSN+Ojgrj7P25o5w9jYOlAkyQ6JFk=
